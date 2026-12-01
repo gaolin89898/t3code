@@ -212,7 +212,6 @@ it.effect.each([
       }),
       Layer.mock(GitVcsDriver.GitVcsDriver)({}),
       Layer.mock(AnalyticsService.AnalyticsService)({}),
-      // No provider logins or Connect link, so startup records no owners.
       FileSystem.layerNoop({}),
       Layer.mock(ServerSecretStore.ServerSecretStore)({ get: () => Effect.succeedNone }),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),

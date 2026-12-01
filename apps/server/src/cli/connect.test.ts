@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { vi } from "vite-plus/test";
 
 import { makeCli } from "../binCli.ts";
 import { CLOUD_CLI_DESIRED_LINK_SECRET } from "../cloud/CliState.ts";
@@ -69,23 +70,47 @@ it.effect("does not install the relay client when the user declines the managed 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))(
   "t3 connect next steps",
   (it) => {
-    it.effect.each([
-      { subcommand: "status", hint: "connect link" },
-      { subcommand: "publish", hint: "connect login" },
-    ])("t3 connect $subcommand names `t3 $hint` with --base-dir", ({ subcommand, hint }) =>
+    it.effect("t3 connect status names `t3 connect link` with --base-dir", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-connect-hint-test-" });
 
         yield* Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" })([
           "connect",
-          subcommand,
+          "status",
           "--base-dir",
           baseDir,
         ]);
 
-        const { command } = yield* resolveHostCliCommand(hint, ["--base-dir", baseDir]);
+        const { command } = yield* resolveHostCliCommand("connect link", ["--base-dir", baseDir]);
         assert.include((yield* TestConsole.logLines).join("\n"), `\`${command}\``);
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      ),
+    );
+
+    it.effect("explains that publish-only linking is unavailable", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-connect-publish-test-" });
+        yield* Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" })([
+          "connect",
+          "link",
+          "--publish-only",
+          "--base-dir",
+          baseDir,
+        ]);
+        assert.include((yield* TestConsole.logLines).join("\n"), "publishing is unavailable");
+        assert.isFalse(
+          yield* fs.exists(`${baseDir}/userdata/secrets/${CLOUD_CLI_DESIRED_LINK_SECRET}.bin`),
+        );
       }).pipe(
         Effect.scoped,
         Effect.provideService(HostProcess.Environment, {}),
@@ -286,13 +311,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-connect-link-test-" });
-        const relayClientPath = `${baseDir}/bin/cloudflared`;
-        yield* fs.makeDirectory(`${baseDir}/bin`, { recursive: true });
-        yield* fs.writeFileString(
-          relayClientPath,
-          `#!/bin/sh\necho "cloudflared version ${RelayClient.CLOUDFLARED_VERSION}"\n`,
+        using _relayClient = vi.spyOn(RelayClient, "layerCloudflared").mockReturnValue(
+          Layer.succeed(RelayClient.RelayClient, {
+            resolve: Effect.succeed(managedExecutable),
+            install: Effect.die("unexpected install"),
+            installWithProgress: () => Effect.die("unexpected install"),
+            pruneManagedVersions: Effect.void,
+          }),
         );
-        yield* fs.chmod(relayClientPath, 0o755);
         yield* fs.makeDirectory(`${baseDir}/userdata/secrets`, { recursive: true });
         yield* fs.writeFileString(
           `${baseDir}/userdata/secrets/cloud-cli-oauth-token.bin`,
@@ -318,13 +344,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           "--headless",
           "--base-dir",
           baseDir,
-        ]).pipe(
-          Effect.provide(
-            ConfigProvider.layer(
-              ConfigProvider.fromEnv({ env: { T3CODE_CLOUDFLARED_PATH: relayClientPath } }),
-            ),
-          ),
-        );
+        ]).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))));
 
         const printed = (yield* TestConsole.logLines).join("\n");
         const restart = yield* resolveHostCliCommand("service restart", ["--base-dir", baseDir]);

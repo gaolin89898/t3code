@@ -136,7 +136,6 @@ const layerAnalytics = Layer.effectContext(
               Effect.as(true),
             ),
           flush: Effect.void,
-          recordOwners: () => Effect.void,
         }),
       ),
     );
@@ -673,7 +672,7 @@ it.effect("pages the guest back through turns older than the stream's snapshot",
     const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
     const runId = yield* ownerRun;
     const fileSystem = yield* FileSystem.FileSystem;
-    const directory = yield* fileSystem.makeTempDirectoryScoped();
+    const directory = (yield* fileSystem.makeTempDirectoryScoped()).replaceAll("\\", "/");
     const shot = `${directory}/old.png`;
     yield* fileSystem.writeFile(shot, PNG);
     const eventSink = yield* EventSink.EventSinkV2;
@@ -1254,7 +1253,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
     const { orchestrator, guestShares } = yield* shareThread;
     const runId = yield* ownerRun;
     const fileSystem = yield* FileSystem.FileSystem;
-    const directory = yield* fileSystem.makeTempDirectoryScoped();
+    const directory = (yield* fileSystem.makeTempDirectoryScoped()).replaceAll("\\", "/");
     const shot = `${directory}/my shot.png`;
     const fileUrl = `${directory}/file-url.png`;
     const page = `${directory}/page.png`;
@@ -1313,7 +1312,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
       events: [
         item("item:agent-images", 1, {
           type: "assistant_message",
-          text: `Done: ![Shot](<${shot}>) ![Other](file://${encodeURI(fileUrl)}) ![Page](${page})`,
+          text: `Done: ![Shot](<${shot}>) ![Other](file:///${encodeURI(fileUrl.replace(/^\/+/, ""))}) ![Page](${page})`,
         }),
         // A guest's sent message is a user message; it must not open files on the host.
         item("item:guest-image", 2, { type: "user_message", text: `![Mine](${fromUser})` }),
@@ -1427,7 +1426,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
 it.effect("keeps a connected guest's images while other shares come and go", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const directory = yield* fileSystem.makeTempDirectoryScoped();
+    const directory = (yield* fileSystem.makeTempDirectoryScoped()).replaceAll("\\", "/");
     const shot = `${directory}/shot.png`;
     yield* fileSystem.writeFile(shot, PNG);
     const eventSink = yield* EventSink.EventSinkV2;

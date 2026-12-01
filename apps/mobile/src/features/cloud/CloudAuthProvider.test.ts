@@ -7,7 +7,7 @@ import {
   cloudAccountService,
   deactivateCloudRelayAccount,
 } from "./cloudAccountService";
-import { setAgentAwarenessRelayTokenProvider } from "../agent-awareness/remoteRegistration";
+import { clearLocalAgentActivity } from "../agent-awareness/remoteRegistration";
 import { requestConnectOnboarding } from "./connectOnboarding";
 import { restoreCloudComposerDrafts } from "../../state/use-composer-drafts";
 
@@ -51,8 +51,7 @@ vi.mock("./publicConfig", () => ({
 }));
 
 vi.mock("../agent-awareness/remoteRegistration", () => ({
-  releaseAgentAwarenessRelayTokenProvider: vi.fn(),
-  setAgentAwarenessRelayTokenProvider: vi.fn(),
+  clearLocalAgentActivity: vi.fn(),
   unregisterAgentAwarenessDeviceForCurrentUser: vi.fn(),
 }));
 
@@ -80,15 +79,16 @@ afterEach(() => {
 
 describe("CloudAuthProvider relay account isolation", () => {
   it("clears relay and agent-awareness credentials before cleanup can fail", async () => {
-    const tokenProvider = async () => "account-1-token";
+    const tokenProvider = vi.fn(async () => "account-1-token");
     activateCloudRelayAccount("account-1", tokenProvider);
     expect(appAtomRegistry.get(managedRelaySessionAtom)?.accountId).toBe("account-1");
 
+    expect(tokenProvider).not.toHaveBeenCalled();
     deactivateCloudRelayAccount();
     const cleanup = Promise.reject(new Error("Persistence removal failed.")).catch(() => undefined);
 
     expect(appAtomRegistry.get(managedRelaySessionAtom)).toBeNull();
-    expect(vi.mocked(setAgentAwarenessRelayTokenProvider)).toHaveBeenLastCalledWith(null);
+    expect(vi.mocked(clearLocalAgentActivity)).toHaveBeenCalled();
     await cleanup;
   });
 });

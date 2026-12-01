@@ -19,8 +19,7 @@ import {
   restoreCloudComposerDrafts,
 } from "../../state/use-composer-drafts";
 import {
-  releaseAgentAwarenessRelayTokenProvider,
-  setAgentAwarenessRelayTokenProvider,
+  clearLocalAgentActivity,
   unregisterAgentAwarenessDeviceForCurrentUser,
 } from "../agent-awareness/remoteRegistration";
 import { removeCloudEnvironments } from "./cloud-drafts";
@@ -30,7 +29,7 @@ import { resolveRelayClerkTokenOptions } from "./publicConfig";
 type ClerkInstance = ReturnType<typeof getClerkInstance>;
 
 export function deactivateCloudRelayAccount(): void {
-  setAgentAwarenessRelayTokenProvider(null);
+  clearLocalAgentActivity();
   setManagedRelaySession(appAtomRegistry, null);
 }
 
@@ -38,7 +37,6 @@ export function activateCloudRelayAccount(
   accountId: string,
   tokenProvider: () => Promise<string | null>,
 ): void {
-  setAgentAwarenessRelayTokenProvider(tokenProvider, accountId);
   setManagedRelaySession(appAtomRegistry, {
     accountId,
     readClerkToken: tokenProvider,
@@ -86,7 +84,6 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
   // Detaching is not a sign-out: the user is usually still signed in, so keep
   // lock-screen activities and the persisted registration for the next attach.
   detach: () => {
-    releaseAgentAwarenessRelayTokenProvider();
     setManagedRelaySession(appAtomRegistry, null);
   },
   // A not-yet-presented onboarding request belongs to the account that left.

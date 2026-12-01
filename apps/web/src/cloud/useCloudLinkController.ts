@@ -106,7 +106,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const managedTunnelActive = linkData ? isManagedTunnelActive(linkData, relayProviderKind) : false;
   const managedTunnelOutOfSync =
     linkData !== null && !managedTunnelActive && isManagedTunnelActive(linkData, undefined);
-  const publishAgentActivity = cloudLinkState.data?.publishAgentActivity ?? false;
+  const publishAgentActivity = false;
   const holdWebhooksWhileOffline = cloudLinkState.data?.holdWebhooksWhileOffline ?? false;
   const linked = !linkRevoked && (cloudLinkState.data?.linked ?? false);
   const canConfigureRelay = useEnvironmentCanConfigureRelay(environmentId);
@@ -148,7 +148,8 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       return state;
     };
     if (!canManageLink()) return false;
-    const wantsLink = desired.managedTunnel || desired.publish;
+    const wantsLink = desired.managedTunnel;
+    if (desired.publish && !wantsLink) return false;
     if (wantsLink && readLinkState() === null) return false;
     const tokenResult = await settlePromise(() => getToken(resolveRelayClerkTokenOptions()));
     if (!canManageLink()) return false;
@@ -206,7 +207,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         const linkResult = await linkEnvironment({
           target,
           clerkToken,
-          mode: desired.managedTunnel ? "managed" : "publish_only",
+          mode: "managed",
         });
         // Any link attempt can change the account's tunnel count.
         refreshManagedTunnelUsage();
@@ -228,7 +229,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       }
       const prefResult = await updateEnvironmentPreferences({
         target,
-        publishAgentActivity: desired.publish,
+        publishAgentActivity: false,
         ...(desired.holdWebhooksWhileOffline === undefined
           ? {}
           : { holdWebhooksWhileOffline: desired.holdWebhooksWhileOffline }),

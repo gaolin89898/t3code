@@ -186,6 +186,15 @@ describe("useCloudLinkController", () => {
     testState.snapshot = null;
     await using screen = await mountController();
 
+    expect(await screen.reconcile({ managedTunnel: true, publish: false })).toBe(false);
+    expect(testState.getToken).not.toHaveBeenCalled();
+    expectNoMutations();
+  });
+
+  it("keeps an existing link when only activity publishing is requested", async () => {
+    using _setup = setup();
+    await using screen = await mountController();
+
     expect(await screen.reconcile({ managedTunnel: false, publish: true })).toBe(false);
     expect(testState.getToken).not.toHaveBeenCalled();
     expectNoMutations();

@@ -8,11 +8,10 @@ import {
 } from "./deploymentConfig.ts";
 
 describe("relay Worker observability", () => {
-  it("records request URLs only through the relay's own redacting spans", () => {
+  it("disables worker request and console log collection", () => {
     expect(RELAY_WORKER_OBSERVABILITY.logs).toEqual({
-      enabled: true,
+      enabled: false,
       invocationLogs: false,
-      headSamplingRate: 0.01,
     });
   });
 });

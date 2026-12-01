@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
+  ProviderUploadFeedbackError,
+  type ProviderUploadFeedbackInput,
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
@@ -533,9 +535,15 @@ export function createThreadEnvironmentAtoms<R, E>(
           `history:${JSON.stringify([environmentId, input.threadId])}`,
       },
     }),
-    uploadFeedback: createEnvironmentRpcCommand(runtime, {
+    uploadFeedback: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:upload-feedback",
-      tag: WS_METHODS.providerUploadFeedback,
+      execute: (input: ProviderUploadFeedbackInput) =>
+        Effect.fail(
+          new ProviderUploadFeedbackError({
+            threadId: input.threadId,
+            cause: "Feedback uploads are disabled in this build.",
+          }),
+        ),
       scheduler,
       concurrency,
     }),
